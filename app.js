@@ -1,6 +1,7 @@
 import {
   FILTERS,
   addTodo,
+  clearAllTodos,
   clearCompleted,
   filterTodos,
   remainingCount,
@@ -16,6 +17,7 @@ const list = document.querySelector("#todo-list");
 const count = document.querySelector("#todo-count");
 const emptyState = document.querySelector("#empty-state");
 const clearButton = document.querySelector("#clear-completed");
+const clearAllButton = document.querySelector("#clear-all");
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
 let todos = loadTodos();
@@ -85,6 +87,7 @@ function render() {
   count.textContent = `${remaining} ${remaining === 1 ? "item" : "items"} left`;
   emptyState.hidden = visible.length > 0;
   clearButton.disabled = !todos.some((todo) => todo.completed);
+  clearAllButton.disabled = todos.length === 0;
 
   for (const button of filterButtons) {
     const isActive = button.dataset.filter === activeFilter;
@@ -119,6 +122,12 @@ for (const button of filterButtons) {
 
 clearButton.addEventListener("click", () => {
   todos = clearCompleted(todos);
+  saveTodos();
+  render();
+});
+
+clearAllButton.addEventListener("click", () => {
+  todos = clearAllTodos(todos);
   saveTodos();
   render();
 });

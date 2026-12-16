@@ -39,6 +39,10 @@ export function clearCompleted(todos) {
   return todos.filter((todo) => !todo.completed);
 }
 
+export function clearAllTodos(todos) {
+  return [];
+}
+
 export function remainingCount(todos) {
   return todos.filter((todo) => !todo.completed).length;
 }

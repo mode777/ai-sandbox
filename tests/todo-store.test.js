@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   addTodo,
+  clearAllTodos,
   clearCompleted,
   createTodo,
   filterTodos,
@@ -72,4 +73,19 @@ test("clearCompleted and remainingCount manage completed items", () => {
 
   assert.equal(remainingCount(todos), 1);
   assert.deepEqual(clearCompleted(todos), [todos[0]]);
+});
+
+test("clearAllTodos returns an empty list without mutating the original", () => {
+  const todos = [
+    { id: "a", text: "Alpha", completed: false },
+    { id: "b", text: "Beta", completed: true },
+  ];
+
+  const cleared = clearAllTodos(todos);
+
+  assert.deepEqual(cleared, []);
+  assert.deepEqual(todos, [
+    { id: "a", text: "Alpha", completed: false },
+    { id: "b", text: "Beta", completed: true },
+  ]);
 });
