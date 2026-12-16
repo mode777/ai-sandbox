@@ -23,3 +23,7 @@ gh secret set OPENCODE_API_KEY --repo mode777/ai-sandbox
 ```
 
 The workflow is in `.github/workflows/opencode-issue.yml`.
+
+## Status
+
+The first end-to-end issue workflow test was successful.
