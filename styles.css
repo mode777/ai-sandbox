@@ -105,14 +105,26 @@ button:focus-visible {
 }
 
 .todo-form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 12px;
-  padding: 0 22px;
+  padding: 0;
   font-weight: 700;
   color: #ffffff;
   background: var(--accent);
   cursor: pointer;
   transition: background 140ms ease;
+}
+
+.todo-form button svg {
+  width: 20px;
+  height: 20px;
+  display: block;
 }
 
 .todo-form button:hover {
@@ -205,15 +217,25 @@ button:focus-visible {
 }
 
 .delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: 8px;
-  padding: 6px 9px;
+  padding: 0;
   color: var(--danger);
   background: transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
+}
+
+.delete-button svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .delete-button:hover {
@@ -268,13 +290,5 @@ button:focus-visible {
 @media (max-width: 520px) {
   body {
     padding: 28px 12px;
-  }
-
-  .todo-form {
-    flex-direction: column;
-  }
-
-  .todo-form button {
-    padding: 12px 18px;
   }
 }
