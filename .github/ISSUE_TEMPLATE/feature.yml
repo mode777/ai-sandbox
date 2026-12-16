@@ -1,8 +1,6 @@
 name: Factory feature request
 description: Propose a user-visible change or enhancement for the todo app.
 title: "[Feature]: "
-labels:
-  - factory:intake
 body:
   - type: markdown
     attributes:

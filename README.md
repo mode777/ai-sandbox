@@ -11,8 +11,11 @@ A working example of a **lightweight AI software factory** built from GitHub pri
 ## How the factory flows
 
 ```text
-Issue Form (factory:intake)
+Issue Form (no auto label; no workflow runs)
         │
+        ▼
+Maintainer reviews issue and applies factory:intake
+        │  (actor must be repo owner or listed in FACTORY_APPROVERS)
         ▼
 Clarifier ── questions ──► issue comment + factory:needs-info
         │                    human replies, then /factory clarify or /factory ready
@@ -74,13 +77,14 @@ The baseline behavior is captured in `openspec/specs/todos/spec.md`: add/toggle/
 
 ## Try the factory
 
-1. Create an issue with the **Factory feature request** or **Factory bug report** form.
-2. Answer the Clarifier's questions in the issue thread.
-3. Comment `/factory clarify` to have the Clarifier re-check answers, or `/factory ready` (or apply `factory:ready`) to start planning.
-4. Review the **Spec PR**. Read its OpenSpec artifacts, approve, and merge it when the intent looks right.
-5. Watch the Build and Verify workflow update the **Implementation PR** and post verifier attempts as PR comments.
-6. Review and approve the Implementation PR when `factory/gate` is green and the diff looks good. Merging closes the issue.
-7. Review and merge the **Archive PR**; the issue gets labeled `factory:done`.
+1. Create an issue with the **Factory feature request** or **Factory bug report** form. Opening an issue triggers nothing and applies no factory label.
+2. A maintainer reviews the issue and applies the `factory:intake` label. Only then does the Clarifier run.
+3. Answer the Clarifier's questions in the issue thread.
+4. Comment `/factory clarify` to have the Clarifier re-check answers, or `/factory ready` (or apply `factory:ready`) to start planning.
+5. Review the **Spec PR**. Read its OpenSpec artifacts, approve, and merge it when the intent looks right.
+6. Watch the Build and Verify workflow update the **Implementation PR** and post verifier attempts as PR comments.
+7. Review and approve the Implementation PR when `factory/gate` is green and the diff looks good. Merging closes the issue.
+8. Review and merge the **Archive PR**; the issue gets labeled `factory:done`.
 
 Optional: comment `/factory review` on a PR to get an advisory Reviewer comment (it never approves or blocks).
 
@@ -88,11 +92,14 @@ Optional: comment `/factory review` on a PR to get an advisory Reviewer comment 
 
 | Trigger | Effect |
 |---|---|
-| Issue form submitted | Adds `factory:intake`; Clarifier runs |
-| `/factory clarify` (maintainer/collaborator) | Re-run Clarifier while in `intake`, `needs-info`, or `blocked` |
-| `/factory ready` or `factory:ready` label | Start Planner and open the Spec PR |
-| `/factory review` on a PR | Run the advisory Reviewer |
+| Issue form submitted | Nothing runs and no factory label is applied; maintainer review required |
+| Maintainer applies `factory:intake` | Approved actor check passes; Clarifier runs |
+| `/factory clarify` (approved actor) | Re-run Clarifier while in `intake`, `needs-info`, or `blocked` |
+| `/factory ready` or `factory:ready` label (approved actor) | Start Planner and open the Spec PR |
+| `/factory review` on a PR (approved actor) | Run the advisory Reviewer |
 | Issue label `factory:blocked` | Automation stops; inspect comments/logs, then `/factory ready` to retry planning |
+
+Triggering roles also require the event sender to be the repository owner or listed in the optional `FACTORY_APPROVERS` repository Actions variable (comma-separated logins, no spaces). GitHub permits users with triage or higher to apply labels; the workflow actor check narrows triggering to the allowlist.
 
 Exclusive issue state labels: `factory:intake`, `factory:needs-info`, `factory:ready`, `factory:spec`, `factory:spec-review`, `factory:spec-change`, `factory:build`, `factory:verify`, `factory:review`, `factory:archive`, `factory:blocked`, `factory:done`.
 
@@ -100,7 +107,7 @@ Exclusive issue state labels: `factory:intake`, `factory:needs-info`, `factory:r
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/factory-clarify.yml` | Issue opened, `/factory clarify` | Clarifier comment and `needs-info` state |
+| `.github/workflows/factory-clarify.yml` | Maintainer applies `factory:intake`, `/factory clarify` | Clarifier comment and `needs-info` state |
 | `.github/workflows/factory-spec.yml` | `factory:ready` label, `/factory ready` | Planner -> OpenSpec change -> Spec PR + `factory/gate` |
 | `.github/workflows/factory-build.yml` | Merged `factory/spec/issue-*` PR (or manual dispatch) | Builder/Verifier loop -> Implementation PR |
 | `.github/workflows/factory-archive.yml` | Merged `factory/impl/issue-*` PR (or manual dispatch) | Archivist -> Archive PR |
@@ -124,6 +131,12 @@ The setup script creates/updates all `factory:*` labels and, with `--protect`, p
 GITHUB_REPOSITORY=mode777/ai-sandbox scripts/factory/setup-repo.sh --protect
 ```
 
+Optional: approve additional maintainers to trigger factory workflows by setting a repository Actions variable (comma-separated logins, no spaces). The repository owner is always allowed:
+
+```bash
+gh variable set FACTORY_APPROVERS --repo mode777/ai-sandbox --body "alice,bob"
+```
+
 `main` protection requires a pull request, one approving review, and `factory/gate`. `enforce_admins` is left off for this example so the owner can recover from a configuration mistake; enable it for a real team.
 
 > **GitHub Free note:** native classic branch protection and repository rulesets are not available for private repositories on GitHub Free (`setup-repo.sh --protect` prints a warning and leaves labels intact). In this example repo the gates are still published as `factory/gate` commit statuses and workflows enforce scope, verification, and PR flow, but the owner can technically merge anyway. Use a GitHub Pro/Team private repo (or a public repo where appropriate) for hard branch enforcement. Keep this repo private unless you remove the model secret from untrusted paths.
@@ -139,12 +152,13 @@ The repository intentionally works with the built-in `GITHUB_TOKEN`:
 
 ## Safety and scope guardrails
 
-- Issue text and comments are untrusted input. Keep the repo **private** or require a maintainer-applied label/actor check before running agents.
+- **Untrusted input is gated at intake:** issue forms do not auto-label or trigger workflows. A maintainer must review the issue and apply `factory:intake`; all role workflows also require the event sender to be the repository owner or in `FACTORY_APPROVERS`. `/factory ...` commands additionally require `OWNER`/`MEMBER`/`COLLABORATOR`.
+- **Only the approved spec drives implementation:** Clarifier and Planner read issue text, but Planner can only write an OpenSpec change inside the Spec PR that a human must review and merge. Builder no longer receives the raw issue thread; it implements only the human-approved OpenSpec artifacts. Verifier and Archivist also work from change artifacts, not issue comments.
 - Every agent write is checked by `scripts/factory/check_scope.py` before commit:
   - Planner may only write inside `openspec/changes/<change-id>/`.
   - Builder may not touch `.github/`, `.opencode/`, `.agents/`, `scripts/factory/`, `openspec/specs/`, `openspec/config.yaml`, or other changes.
   - Archivist may only touch `openspec/specs/` and archived/current change paths.
-- The GitHub token is only passed to wrapper steps, not to OpenCode; the child agent environment is allowlisted to runtime basics plus `OPENCODE_API_KEY`. The model key is still present in the agent process, so treat collaborators and prompts as trusted.
+- The GitHub token is only passed to wrapper steps, not to OpenCode; the child agent environment is allowlisted to runtime basics plus `OPENCODE_API_KEY`. The model key is still present in the agent process, so treat approved issues and merged specs as trusted-but-reviewed input; keep the repo private if arbitrary public input could ever reach a shell-enabled role.
 - Branch protection and human approvals are the merge gate. Agents can open branches/PRs, comment, and label, but cannot push to `main` or approve/merge.
 - The Verifier is a fresh session and deterministic checks (`npm test`, `npm run lint`, `openspec validate --strict`, and task-completion checks) are run outside the agent as well.
 - Builder/Verifier attempts are capped at 3; failures set `factory:blocked` for human inspection.

@@ -20,7 +20,7 @@ label() {
   echo "label $1"
 }
 
-label "factory:intake" "0e8a16" "New factory issue waiting for clarification"
+label "factory:intake" "0e8a16" "Maintainer-approved issue; applying this label starts Clarifier intake"
 label "factory:needs-info" "fbca04" "Clarifier posted questions or context; waiting for human input"
 label "factory:ready" "1d76db" "Human approved the clarified scope; planner may start"
 label "factory:spec" "5319e7" "Planner is preparing or revising the OpenSpec spec"

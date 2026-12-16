@@ -21,6 +21,7 @@ jobs:
     name: Planner
     if: >-
       ${{
+        contains(format(',{0},{1},', github.repository_owner, vars.FACTORY_APPROVERS), format(',{0},', github.event.sender.login)) &&
         github.event.issue.state == 'open' &&
         !github.event.issue.pull_request &&
         (

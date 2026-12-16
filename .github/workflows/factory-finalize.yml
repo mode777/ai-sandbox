@@ -13,6 +13,7 @@ jobs:
     name: Mark issue done
     if: >-
       ${{
+        contains(format(',{0},{1},', github.repository_owner, vars.FACTORY_APPROVERS), format(',{0},', github.event.sender.login)) &&
         github.event.pull_request.merged == true &&
         startsWith(github.event.pull_request.head.ref, 'factory/archive/issue-')
       }}

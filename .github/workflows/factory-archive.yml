@@ -25,8 +25,11 @@ jobs:
     name: Archivist
     if: >-
       ${{
-        (github.event_name == 'pull_request' && github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'factory/impl/issue-')) ||
-        github.event_name == 'workflow_dispatch'
+        contains(format(',{0},{1},', github.repository_owner, vars.FACTORY_APPROVERS), format(',{0},', github.event.sender.login)) &&
+        (
+          (github.event_name == 'pull_request' && github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'factory/impl/issue-')) ||
+          github.event_name == 'workflow_dispatch'
+        )
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 25

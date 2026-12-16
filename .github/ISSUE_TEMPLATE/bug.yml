@@ -1,8 +1,6 @@
 name: Factory bug report
 description: Report behavior that is wrong or broken in the todo app.
 title: "[Bug]: "
-labels:
-  - factory:intake
 body:
   - type: markdown
     attributes:

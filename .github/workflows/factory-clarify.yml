@@ -2,7 +2,7 @@ name: Factory / Clarify
 
 on:
   issues:
-    types: [opened]
+    types: [labeled]
   issue_comment:
     types: [created]
 
@@ -19,10 +19,11 @@ jobs:
     name: Clarifier
     if: >-
       ${{
+        contains(format(',{0},{1},', github.repository_owner, vars.FACTORY_APPROVERS), format(',{0},', github.event.sender.login)) &&
         github.event.issue.state == 'open' &&
         !github.event.issue.pull_request &&
         (
-          (github.event_name == 'issues' && github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'factory:intake')) ||
+          (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'factory:intake') ||
           (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/factory clarify') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
         )
       }}
