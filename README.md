@@ -105,7 +105,7 @@ Exclusive issue state labels: `factory:intake`, `factory:needs-info`, `factory:r
 | `.github/workflows/factory-build.yml` | Merged `factory/spec/issue-*` PR (or manual dispatch) | Builder/Verifier loop -> Implementation PR |
 | `.github/workflows/factory-archive.yml` | Merged `factory/impl/issue-*` PR (or manual dispatch) | Archivist -> Archive PR |
 | `.github/workflows/factory-finalize.yml` | Merged `factory/archive/issue-*` PR | Mark issue `factory:done` |
-| `.github/workflows/factory-pr-check.yml` | PR updates, manual dispatch | Deterministic checks + publish `factory/gate` status on human pushes |
+| `.github/workflows/factory-pr-check.yml` | Human PR updates (`synchronize`/`ready_for_review`), manual dispatch | Deterministic checks + publish `factory/gate` status on human pushes |
 | `.github/workflows/factory-reviewer.yml` | `/factory review` on a PR | Advisory Reviewer comment |
 
 All CLIs are pinned: `@opencode/cli@2.5.1`, `@fission-ai/openspec@2.4.1`, and `@opencode/cli` runs the model `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). The `OPENCODE_API_KEY` repository secret is required.
@@ -134,7 +134,7 @@ The repository intentionally works with the built-in `GITHUB_TOKEN`:
 
 - Bot-created branches and PRs do not trigger new `pull_request` workflows when `GITHUB_TOKEN` performs the action.
 - Therefore the Spec, Build/Verify, and Archive workflows validate first and then publish the `factory/gate` commit status on the branch head.
-- `factory-pr-check.yml` runs when a human edits/opens a PR (`pull_request` events) and republishes `factory/gate` for the new commit. For `factory/impl/*` PRs it requires the issue to be at `factory:review` and reruns tests/lint/OpenSpec validation; it does not rerun the AI Verifier after a human push.
+- `factory-pr-check.yml` runs when a human updates a PR (`synchronize` / `ready_for_review`) or on manual `workflow_dispatch`, and republishes `factory/gate` for the new commit. Bot-created PR `opened` events are deliberately not used because GitHub parks those workflow runs for approval (`action_required`). For `factory/impl/*` PRs the check requires the issue to be at `factory:review` and reruns tests/lint/OpenSpec validation; it does not rerun the AI Verifier after a human push.
 - If you later create a GitHub App, its installation token will trigger normal `pull_request` workflows and you can drop the manual status publication if desired.
 
 ## Safety and scope guardrails
