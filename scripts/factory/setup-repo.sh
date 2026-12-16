@@ -63,3 +63,20 @@ JSON
 fi
 
 echo "Factory repo setup complete for $REPO."
+
+# Required for factory workflows to open pull requests with GITHUB_TOKEN.
+# Workflows keep explicit minimal permissions; the repo default stays read-only.
+if gh api \
+  --method PUT \
+  "repos/$REPO/actions/permissions/workflow" \
+  --input - >/dev/null 2>&1 <<'JSON'
+{
+  "default_workflow_permissions": "read",
+  "can_approve_pull_request_reviews": true
+}
+JSON
+then
+  echo "Enabled GitHub Actions pull request creation (workflows cannot approve/merge themselves)."
+else
+  echo "Warning: could not update Actions workflow PR permissions; enable 'Allow GitHub Actions to create and approve pull requests' in repository settings."
+fi
