@@ -126,6 +126,8 @@ GITHUB_REPOSITORY=mode777/ai-sandbox scripts/factory/setup-repo.sh --protect
 
 `main` protection requires a pull request, one approving review, and `factory/gate`. `enforce_admins` is left off for this example so the owner can recover from a configuration mistake; enable it for a real team.
 
+> **GitHub Free note:** native classic branch protection and repository rulesets are not available for private repositories on GitHub Free (`setup-repo.sh --protect` prints a warning and leaves labels intact). In this example repo the gates are still published as `factory/gate` commit statuses and workflows enforce scope, verification, and PR flow, but the owner can technically merge anyway. Use a GitHub Pro/Team private repo (or a public repo where appropriate) for hard branch enforcement. Keep this repo private unless you remove the model secret from untrusted paths.
+
 ### How the gate status works without a GitHub App
 
 The repository intentionally works with the built-in `GITHUB_TOKEN`:

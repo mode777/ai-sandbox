@@ -233,7 +233,7 @@ jobs:
             --body-file "$RUNNER_TEMP/comment.md"
 
       - name: Report failure and block issue
-        if: ${{ always() && (steps.run.outputs.exit_code != '0' || failure()) }}
+        if: ${{ always() && steps.prmeta.outputs.issue_number != '' && (steps.run.outputs.exit_code != '0' || failure()) }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ steps.prmeta.outputs.issue_number }}

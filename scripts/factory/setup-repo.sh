@@ -34,10 +34,10 @@ label "factory:blocked" "b60205" "Factory needs human intervention"
 label "factory:done" "0e8a16" "Implementation and archive are complete"
 
 if [[ "$PROTECT" == "true" ]]; then
-  gh api \
+  if gh api \
     --method PUT \
     "repos/$REPO/branches/main/protection" \
-    --input - <<'JSON' >/dev/null
+    --input - >/dev/null 2>&1 <<'JSON'
 {
   "required_status_checks": {
     "strict": false,
@@ -54,7 +54,12 @@ if [[ "$PROTECT" == "true" ]]; then
   "allow_deletions": false
 }
 JSON
-  echo "main branch protection enabled: pull request + approval + factory/gate"
+  then
+    echo "main branch protection enabled: pull request + approval + factory/gate"
+  else
+    echo "Warning: native branch protection requires GitHub Pro/Team or a public repo."
+    echo "         Keeping PR gates workflow-enforced on this private free repo."
+  fi
 fi
 
 echo "Factory repo setup complete for $REPO."
