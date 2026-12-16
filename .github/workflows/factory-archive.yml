@@ -107,6 +107,35 @@ jobs:
             --issue "$ISSUE_NUMBER" \
             --state archive
 
+      - name: Verify OpenSpec tasks are complete
+        env:
+          CHANGE_ID: ${{ steps.context.outputs.change_id }}
+        run: |
+          set -euo pipefail
+          openspec list --json > "$RUNNER_TEMP/changes.json"
+          python3 - "$CHANGE_ID" "$RUNNER_TEMP/changes.json" <<'PY'
+          import json
+          import sys
+          change_id, list_path = sys.argv[1], sys.argv[2]
+          data = json.load(open(list_path, encoding="utf-8"))
+          matches = [c for c in data.get("changes", []) if c.get("name") == change_id]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one OpenSpec change named {change_id}, found {len(matches)}")
+          total = int(matches[0].get("totalTasks", 0))
+          completed = int(matches[0].get("completedTasks", 0))
+          if total <= 0 or completed != total:
+              raise SystemExit(f"Cannot archive {change_id}: tasks incomplete ({completed}/{total})")
+          print(f"All {completed}/{total} OpenSpec tasks are complete.")
+          PY
+
+      - name: Archive change with OpenSpec CLI
+        env:
+          CHANGE_ID: ${{ steps.context.outputs.change_id }}
+        run: |
+          set -euo pipefail
+          openspec archive "$CHANGE_ID" -y > "$RUNNER_TEMP/archive.log" 2>&1
+          cat "$RUNNER_TEMP/archive.log"
+
       - name: Build archivist prompt
         env:
           GH_TOKEN: ${{ github.token }}
@@ -119,7 +148,7 @@ jobs:
             --change-id "$CHANGE_ID" \
             --output "$RUNNER_TEMP/prompt.md"
 
-      - name: Run OpenCode archivist
+      - name: Run OpenCode archivist verification
         id: run
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -132,16 +161,18 @@ jobs:
             > "$RUNNER_TEMP/response.md" 2> "$RUNNER_TEMP/error.log"
           status=$?
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::Archivist verification agent exited with code $status; continuing with the deterministic CLI archive result."
+          fi
           exit 0
 
       - name: Validate archive result
-        if: ${{ steps.run.outputs.exit_code == '0' }}
         env:
           CHANGE_ID: ${{ steps.context.outputs.change_id }}
         run: |
           set -euo pipefail
           if [ -d "openspec/changes/$CHANGE_ID" ]; then
-            echo "OpenSpec change $CHANGE_ID is still active after archive attempt." >&2
+            echo "OpenSpec change $CHANGE_ID is still active after archive." >&2
             exit 1
           fi
           if ! find openspec/changes/archive -mindepth 1 -maxdepth 1 -type d -name "*-${CHANGE_ID}" | grep -q .; then
@@ -155,7 +186,6 @@ jobs:
           openspec validate --archived --strict
 
       - name: Push archive branch, open PR, and publish gate
-        if: ${{ steps.run.outputs.exit_code == '0' }}
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -229,14 +259,22 @@ jobs:
             echo "- Archived change: \`${CHANGE_ID}\`"
             echo "- PR: https://github.com/${GITHUB_REPOSITORY}/pull/${pr_number}"
             echo
-            cat "$RUNNER_TEMP/response.md"
+            if [ -s "$RUNNER_TEMP/response.md" ]; then
+              cat "$RUNNER_TEMP/response.md"
+            else
+              echo "Archived with \`openspec archive ${CHANGE_ID} -y\`."
+              echo
+              echo '```text'
+              cat "$RUNNER_TEMP/archive.log"
+              echo '```'
+            fi
           } > "$RUNNER_TEMP/comment.md"
           python3 scripts/factory/post_comment.py \
             --issue "$ISSUE_NUMBER" \
             --body-file "$RUNNER_TEMP/comment.md"
 
       - name: Report failure and block issue
-        if: ${{ always() && steps.prmeta.outputs.issue_number != '' && (steps.run.outputs.exit_code != '0' || failure()) }}
+        if: ${{ always() && steps.prmeta.outputs.issue_number != '' && failure() }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ steps.prmeta.outputs.issue_number }}
@@ -246,7 +284,18 @@ jobs:
           {
             echo "### Factory Archivist failed"
             echo
-            echo "Archiving for issue #${ISSUE_NUMBER} did not complete (exit code: \`${EXIT_CODE:-unknown}\`)."
+            echo "Archiving for issue #${ISSUE_NUMBER} did not complete (agent exit code: \`${EXIT_CODE:-unknown}\`)."
+            if [ -s "$RUNNER_TEMP/archive.log" ]; then
+              echo
+              echo "<details><summary>OpenSpec archive output</summary>"
+              echo
+              echo '```text'
+              tail -c 4000 "$RUNNER_TEMP/archive.log"
+              echo
+              echo '```'
+              echo
+              echo "</details>"
+            fi
             if [ -s "$RUNNER_TEMP/error.log" ]; then
               echo
               echo "<details><summary>Error output</summary>"

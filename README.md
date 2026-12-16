@@ -59,7 +59,7 @@ Role behavior lives in `.opencode/agents/factory-*.md`; OpenSpec skills live in 
 | **Builder** | `Factory / Build and Verify` | Implement OpenSpec tasks, check off tasks, run app checks | Application/tests and task checkboxes; factory files are blocked |
 | **Verifier** | `Factory / Build and Verify` | Fresh independent session: run tests/OpenSpec validation and check every scenario | None (wrapper resets any test artifacts) |
 | **Reviewer** | `Factory / Reviewer` | Advisory review of a PR, triggered by `/factory review` on the PR | PR comment only |
-| **Archivist** | `Factory / Archive` | Archive completed changes and sync delta specs into main specs | Only `openspec/specs/` and archived change paths |
+| **Archivist** | `Factory / Archive` | Workflow runs `openspec archive` deterministically; agent verifies/summarizes | None (agent is read-only; wrapper moves specs/archive via CLI) |
 | **Human maintainer** | GitHub UI / `gh` | Answer questions, approve intent, review code, approve/merge PRs | Everything — the final gate |
 
 ## Try the example app
