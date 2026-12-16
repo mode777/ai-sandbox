@@ -6,7 +6,7 @@ A working example of a **lightweight AI software factory** built from GitHub pri
 - **Intent:** [OpenSpec](https://openspec.dev) changes (`openspec/changes/<change-id>/`)
 - **Gates:** Pull requests, required checks, branch protection, human approvals
 - **Roles:** GitHub Actions workflows driving custom OpenCode agents with OpenCode Go
-- **Example app:** a small browser todo app with Node tests (`index.html`, `app.js`, `todo-store.js`, `tests/`)
+- **Example app:** a small browser todo app with Node tests (`index.html`, `app.js`, `todo-store.js`, `tests/`) — live demo at **https://mode777.github.io/ai-sandbox/**
 
 ## How the factory flows
 
@@ -75,6 +75,12 @@ python3 -m http.server 8000
 
 The baseline behavior is captured in `openspec/specs/todos/spec.md`: add/toggle/delete todos, filter all/active/completed, clear completed, remaining count, and browser local-storage persistence.
 
+### GitHub Pages deployment (todo example only)
+
+The public demo is deployed at **https://mode777.github.io/ai-sandbox/** by `.github/workflows/deploy-todo-pages.yml` on every push/merge to `main` (and manual dispatch). It copies only the four static app files into a Pages artifact.
+
+> **This workflow is only for the todo example and is not part of the AI factory framework.** Factory roles, OpenSpec gates, and PR checks do not use or depend on it. Builder is blocked from editing `.github/**`; remove or replace this workflow when using the factory for a real application.
+
 ## Try the factory
 
 1. Create an issue with the **Factory feature request** or **Factory bug report** form. Opening an issue triggers nothing and applies no factory label.
@@ -114,6 +120,7 @@ Exclusive issue state labels: `factory:intake`, `factory:needs-info`, `factory:r
 | `.github/workflows/factory-finalize.yml` | Merged `factory/archive/issue-*` PR | Mark issue `factory:done` |
 | `.github/workflows/factory-pr-check.yml` | Human PR updates (`synchronize`/`ready_for_review`), manual dispatch | Deterministic checks + publish `factory/gate` status on human pushes |
 | `.github/workflows/factory-reviewer.yml` | `/factory review` on a PR | Advisory Reviewer comment |
+| `.github/workflows/deploy-todo-pages.yml` | Push/merge to `main`, manual dispatch | **Example todo app only** — deploy static files to GitHub Pages; not part of the factory |
 
 All CLIs are pinned: `@opencode/cli@2.5.1`, `@fission-ai/openspec@2.4.1`, and `@opencode/cli` runs the model `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). The `OPENCODE_API_KEY` repository secret is required.
 
