@@ -1,0 +1,122 @@
+name: OpenCode issue task
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  opencode:
+    name: Handle issue with OpenCode Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install OpenCode CLI
+        run: npm install --global @opencode/cli@2.5.1
+
+      - name: Build prompt from issue
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          {
+            printf 'You are handling GitHub issue #%s: %s\n\n' "$ISSUE_NUMBER" "$ISSUE_TITLE"
+            printf 'Author: %s\nURL: %s\n\n' "$ISSUE_AUTHOR" "$ISSUE_URL"
+            printf 'Issue body:\n\n%s\n\n' "${ISSUE_BODY:-_No body provided._}"
+            printf '%s\n' \
+              'Complete the task described in the issue in this checked-out repository.' \
+              'Inspect the repository first, then make any needed file changes directly in the working tree.' \
+              'Run relevant tests or checks when available.' \
+              'There is no human available to answer follow-up questions.' \
+              'Do not push, create commits, open or close issues, or call GitHub from this run.' \
+              'Finish with a concise summary of what you did, which files changed, and how you verified it.'
+          } > "$RUNNER_TEMP/prompt.md"
+
+      - name: Run OpenCode with DeepSeek V4.1 Flash 1214
+        id: opencode
+        continue-on-error: true
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          set +e
+          opencode run --standalone --auto \
+            --model opencode-go/deepseek-v4.1-flash \
+            "$(cat "$RUNNER_TEMP/prompt.md")" \
+            > "$RUNNER_TEMP/response.md" 2> "$RUNNER_TEMP/error.log"
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Comment result on issue
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EXIT_CODE: ${{ steps.opencode.outputs.exit_code }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          exit_code = os.environ.get("EXIT_CODE") or "unknown"
+          response_path = tmp / "response.md"
+          error_path = tmp / "error.log"
+          response = response_path.read_text(errors="replace").strip() if response_path.exists() else ""
+          error = error_path.read_text(errors="replace").strip() if error_path.exists() else ""
+          ok = exit_code == "0"
+
+          parts = []
+          if ok:
+              parts.append("OpenCode finished handling this issue with `opencode-go/deepseek-v4.1-flash`.")
+          else:
+              parts.append(f"OpenCode failed (exit code `{exit_code}`) while handling this issue.")
+          parts.append("")
+          parts.append(response or "_No response was produced._")
+          if not ok and error:
+              parts.extend([
+                  "",
+                  "<details><summary>Error output</summary>",
+                  "",
+                  "```text",
+                  error[-8000:],
+                  "```",
+                  "",
+                  "</details>",
+              ])
+
+          body = "\n".join(parts)
+          if len(body) > 60000:
+              body = body[:60000] + "\n\n_Comment truncated; see the workflow run for the full output._"
+          (tmp / "comment.md").write_text(body, encoding="utf-8")
+          PY
+          gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Close issue
+        if: ${{ !cancelled() && steps.opencode.outputs.exit_code == '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: gh issue close "$ISSUE_NUMBER" --reason completed
+
+      - name: Fail job when OpenCode failed
+        if: ${{ !cancelled() && steps.opencode.outputs.exit_code != '0' }}
+        run: |
+          echo "OpenCode did not finish successfully."
+          exit 1
