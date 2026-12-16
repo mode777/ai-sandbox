@@ -6,8 +6,9 @@ When an issue is opened, the workflow:
 
 1. Checks out this repository on `ubuntu-latest`.
 2. Sends the issue title and body to OpenCode CLI using `opencode-go/deepseek-v4.1-flash`.
-3. Comments the agent's result on the issue.
-4. Closes the issue when the run succeeds. If it fails, the workflow comments the error and leaves the issue open.
+3. Commits and pushes any file changes to the default branch.
+4. Comments the agent's result on the issue, including the pushed commit SHA.
+5. Closes the issue when the run and push succeed. If either fails, the workflow comments the error, leaves the issue open, and fails the run.
 
 ## Required secret
 
