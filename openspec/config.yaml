@@ -1,0 +1,23 @@
+schema: spec-driven
+skillsScope: project
+context: |
+  ai-sandbox is a zero-dependency browser todo app used as the example project for
+  the repository's lightweight GitHub AI factory.
+
+  Application files: index.html, app.js, todo-store.js, styles.css.
+  Tests use Node's built-in test runner via `npm test`; syntax checks use `npm run lint`.
+  OpenSpec is initialized with project-scoped skills and baseline capability
+  `openspec/specs/todos/spec.md`.
+
+  Factory boundary: implementation changes must not modify `.github/`, `.opencode/`,
+  `.agents/`, or `scripts/factory/` unless the human-authored issue explicitly asks
+  to change the factory itself. Keep the app dependency-free unless the approved
+  OpenSpec change explicitly justifies a dependency.
+
+rules:
+  proposal:
+    - Keep proposals concise and state clear non-goals.
+  specs:
+    - Every requirement must include at least one scenario with WHEN/THEN outcomes.
+  tasks:
+    - Use checkbox tasks and keep each task small enough to verify.

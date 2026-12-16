@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Todo Factory</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <p class="eyebrow">AI Sandbox example</p>
+        <h1>Todos</h1>
+        <p class="subtitle">
+          A tiny zero-dependency todo app used to exercise the GitHub AI factory.
+        </p>
+      </header>
+
+      <form id="todo-form" class="todo-form">
+        <label class="sr-only" for="todo-input">New todo</label>
+        <input
+          id="todo-input"
+          name="todo"
+          type="text"
+          placeholder="What needs doing?"
+          autocomplete="off"
+          maxlength="200"
+          required
+        />
+        <button type="submit">Add</button>
+      </form>
+
+      <section class="panel" aria-live="polite">
+        <div class="toolbar">
+          <div class="filters" role="group" aria-label="Filter todos">
+            <button type="button" class="filter active" data-filter="all">All</button>
+            <button type="button" class="filter" data-filter="active">Active</button>
+            <button type="button" class="filter" data-filter="completed">Completed</button>
+          </div>
+          <span id="todo-count" class="count">0 items left</span>
+        </div>
+
+        <ul id="todo-list" class="todo-list"></ul>
+        <p id="empty-state" class="empty-state">No todos yet. Add one above.</p>
+
+        <div class="footer">
+          <button type="button" id="clear-completed" class="link-button">
+            Clear completed
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

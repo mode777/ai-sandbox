@@ -1,32 +1,175 @@
 # ai-sandbox
 
-PoC for running OpenCode from GitHub Actions with an OpenCode Go subscription.
+A working example of a **lightweight AI software factory** built from GitHub primitives and an example zero-dependency todo app.
 
-When an issue is opened, the workflow:
+- **Intake and Q&A:** GitHub Issue Forms and issue comments
+- **Intent:** [OpenSpec](https://openspec.dev) changes (`openspec/changes/<change-id>/`)
+- **Gates:** Pull requests, required checks, branch protection, human approvals
+- **Roles:** GitHub Actions workflows driving custom OpenCode agents with OpenCode Go
+- **Example app:** a small browser todo app with Node tests (`index.html`, `app.js`, `todo-store.js`, `tests/`)
 
-1. Checks out this repository on `ubuntu-latest`.
-2. Sends the issue title and body to OpenCode CLI using `opencode-go/deepseek-v4.1-flash`.
-3. Commits and pushes any file changes to the default branch.
-4. Comments the agent's result on the issue, including the pushed commit SHA.
-5. Closes the issue when the run and push succeed. If either fails, the workflow comments the error, leaves the issue open, and fails the run.
+## How the factory flows
 
-## Required secret
+```text
+Issue Form (factory:intake)
+        │
+        ▼
+Clarifier ── questions ──► issue comment + factory:needs-info
+        │                    human replies, then /factory clarify or /factory ready
+        │ clear
+        ▼
+Planner ──► OpenSpec change on factory/spec/issue-<n> branch
+        │   opens Spec PR (Refs #n) ──► factory:spec-review
+        ▼
+GATE 1: Spec PR
+   required: factory/gate success + human approval + merge
+        ▼
+Builder + Verifier loop (up to 3 attempts)
+   Builder implements tasks on factory/impl/issue-<n>
+   Deterministic checks + independent Verifier run in fresh sessions
+   opens Implementation PR (Closes #n) once changes exist
+        │
+        ├─ verification fails ──► Builder fixes from feedback, verifier reruns
+        └─ verification passes ──► issue factory:review + factory/gate success
+        ▼
+GATE 2: Implementation PR
+   required: factory/gate success + human approval + merge
+   merge auto-closes the issue
+        ▼
+Archivist ──► openspec archive <change-id> -y on factory/archive/issue-<n>
+        │   opens Archive PR (Refs #n) ──► factory:archive
+        ▼
+GATE 3: Archive PR
+   required: factory/gate success + human approval + merge
+        ▼
+Finalize ──► comment + factory:done
+```
 
-Add a repository Actions secret named `OPENCODE_API_KEY` containing your OpenCode Go API key:
+## Roles
 
-**Settings → Secrets and variables → Actions → New repository secret**
+Role behavior lives in `.opencode/agents/factory-*.md`; OpenSpec skills live in `.agents/skills/` and are committed to the repo.
 
-Or with GitHub CLI:
+| Role | Workflow | Responsibility | Can write |
+|---|---|---|---|
+| **Clarifier** | `Factory / Clarify` | Ask only blocking issue questions, record assumptions | Issue comments/labels only (agent is read-only) |
+| **Planner** | `Factory / Spec` | Create the OpenSpec proposal, delta specs, design, and tasks | Only `openspec/changes/<change-id>/` (validated by wrapper) |
+| **Builder** | `Factory / Build and Verify` | Implement OpenSpec tasks, check off tasks, run app checks | Application/tests and task checkboxes; factory files are blocked |
+| **Verifier** | `Factory / Build and Verify` | Fresh independent session: run tests/OpenSpec validation and check every scenario | None (wrapper resets any test artifacts) |
+| **Reviewer** | `Factory / Reviewer` | Advisory review of a PR, triggered by `/factory review` on the PR | PR comment only |
+| **Archivist** | `Factory / Archive` | Archive completed changes and sync delta specs into main specs | Only `openspec/specs/` and archived change paths |
+| **Human maintainer** | GitHub UI / `gh` | Answer questions, approve intent, review code, approve/merge PRs | Everything — the final gate |
+
+## Try the example app
+
+Requires Node.js 24 for tests.
+
+```bash
+npm test       # node --test: unit tests for todo-store.js
+npm run lint   # syntax checks for app.js, todo-store.js, tests
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+The baseline behavior is captured in `openspec/specs/todos/spec.md`: add/toggle/delete todos, filter all/active/completed, clear completed, remaining count, and browser local-storage persistence.
+
+## Try the factory
+
+1. Create an issue with the **Factory feature request** or **Factory bug report** form.
+2. Answer the Clarifier's questions in the issue thread.
+3. Comment `/factory clarify` to have the Clarifier re-check answers, or `/factory ready` (or apply `factory:ready`) to start planning.
+4. Review the **Spec PR**. Read its OpenSpec artifacts, approve, and merge it when the intent looks right.
+5. Watch the Build and Verify workflow update the **Implementation PR** and post verifier attempts as PR comments.
+6. Review and approve the Implementation PR when `factory/gate` is green and the diff looks good. Merging closes the issue.
+7. Review and merge the **Archive PR**; the issue gets labeled `factory:done`.
+
+Optional: comment `/factory review` on a PR to get an advisory Reviewer comment (it never approves or blocks).
+
+### Issue commands and labels
+
+| Trigger | Effect |
+|---|---|
+| Issue form submitted | Adds `factory:intake`; Clarifier runs |
+| `/factory clarify` (maintainer/collaborator) | Re-run Clarifier while in `intake`, `needs-info`, or `blocked` |
+| `/factory ready` or `factory:ready` label | Start Planner and open the Spec PR |
+| `/factory review` on a PR | Run the advisory Reviewer |
+| Issue label `factory:blocked` | Automation stops; inspect comments/logs, then `/factory ready` to retry planning |
+
+Exclusive issue state labels: `factory:intake`, `factory:needs-info`, `factory:ready`, `factory:spec`, `factory:spec-review`, `factory:spec-change`, `factory:build`, `factory:verify`, `factory:review`, `factory:archive`, `factory:blocked`, `factory:done`.
+
+## Workflows
+
+| Workflow | Trigger | Purpose |
+|---|---|---|
+| `.github/workflows/factory-clarify.yml` | Issue opened, `/factory clarify` | Clarifier comment and `needs-info` state |
+| `.github/workflows/factory-spec.yml` | `factory:ready` label, `/factory ready` | Planner -> OpenSpec change -> Spec PR + `factory/gate` |
+| `.github/workflows/factory-build.yml` | Merged `factory/spec/issue-*` PR (or manual dispatch) | Builder/Verifier loop -> Implementation PR |
+| `.github/workflows/factory-archive.yml` | Merged `factory/impl/issue-*` PR (or manual dispatch) | Archivist -> Archive PR |
+| `.github/workflows/factory-finalize.yml` | Merged `factory/archive/issue-*` PR | Mark issue `factory:done` |
+| `.github/workflows/factory-pr-check.yml` | PR updates, manual dispatch | Deterministic checks + publish `factory/gate` status on human pushes |
+| `.github/workflows/factory-reviewer.yml` | `/factory review` on a PR | Advisory Reviewer comment |
+
+All CLIs are pinned: `@opencode/cli@2.5.1`, `@fission-ai/openspec@2.4.1`, and `@opencode/cli` runs the model `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). The `OPENCODE_API_KEY` repository secret is required.
+
+## Repository setup
+
+You need a repository admin token (`gh auth login`) and the Actions secret:
 
 ```bash
 gh secret set OPENCODE_API_KEY --repo mode777/ai-sandbox
 ```
 
-The workflow is in `.github/workflows/opencode-issue.yml`.
+The setup script creates/updates all `factory:*` labels and, with `--protect`, protects `main` with a required PR review and the `factory/gate` status check:
 
-## Status
+```bash
+GITHUB_REPOSITORY=mode777/ai-sandbox scripts/factory/setup-repo.sh --protect
+```
 
-The first end-to-end issue workflow test was successful.
+`main` protection requires a pull request, one approving review, and `factory/gate`. `enforce_admins` is left off for this example so the owner can recover from a configuration mistake; enable it for a real team.
+
+### How the gate status works without a GitHub App
+
+The repository intentionally works with the built-in `GITHUB_TOKEN`:
+
+- Bot-created branches and PRs do not trigger new `pull_request` workflows when `GITHUB_TOKEN` performs the action.
+- Therefore the Spec, Build/Verify, and Archive workflows validate first and then publish the `factory/gate` commit status on the branch head.
+- `factory-pr-check.yml` runs when a human edits/opens a PR (`pull_request` events) and republishes `factory/gate` for the new commit. For `factory/impl/*` PRs it requires the issue to be at `factory:review` and reruns tests/lint/OpenSpec validation; it does not rerun the AI Verifier after a human push.
+- If you later create a GitHub App, its installation token will trigger normal `pull_request` workflows and you can drop the manual status publication if desired.
+
+## Safety and scope guardrails
+
+- Issue text and comments are untrusted input. Keep the repo **private** or require a maintainer-applied label/actor check before running agents.
+- Every agent write is checked by `scripts/factory/check_scope.py` before commit:
+  - Planner may only write inside `openspec/changes/<change-id>/`.
+  - Builder may not touch `.github/`, `.opencode/`, `.agents/`, `scripts/factory/`, `openspec/specs/`, `openspec/config.yaml`, or other changes.
+  - Archivist may only touch `openspec/specs/` and archived/current change paths.
+- The GitHub token is only passed to wrapper steps, not to OpenCode; the child agent environment is allowlisted to runtime basics plus `OPENCODE_API_KEY`. The model key is still present in the agent process, so treat collaborators and prompts as trusted.
+- Branch protection and human approvals are the merge gate. Agents can open branches/PRs, comment, and label, but cannot push to `main` or approve/merge.
+- The Verifier is a fresh session and deterministic checks (`npm test`, `npm run lint`, `openspec validate --strict`, and task-completion checks) are run outside the agent as well.
+- Builder/Verifier attempts are capped at 3; failures set `factory:blocked` for human inspection.
+
+## Repo layout
+
+```text
+.github/
+  ISSUE_TEMPLATE/          # feature.yml, bug.yml, config.yml
+  workflows/               # factory role workflows + PR gate
+.opencode/agents/          # factory-clarifier, planner, builder, verifier, reviewer, archivist
+.agents/skills/            # OpenSpec 2.x skills (project-scoped)
+openspec/
+  config.yaml
+  specs/todos/spec.md      # baseline todo capability
+  changes/                 # active changes and archive/
+scripts/factory/
+  build_prompt.py          # role context + instructions from GitHub
+  check_scope.py           # per-role changed-file allowlist
+  set_state.py             # exclusive factory state labels
+  post_comment.py          # truncated issue/PR comments
+  post_status.py           # factory/gate commit status
+  build_loop.py            # Builder/Verifier loop, task checks, PR and gate publishing
+  setup-repo.sh            # labels + optional main branch protection
+index.html, app.js, todo-store.js, styles.css, tests/
+package.json
+```
 
 ## Blumen für Katia
 

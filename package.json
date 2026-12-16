@@ -1,0 +1,11 @@
+{
+  "name": "ai-sandbox-todo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency todo app used as the example project for the GitHub AI factory.",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check app.js && node --check todo-store.js && node --check tests/todo-store.test.js"
+  }
+}

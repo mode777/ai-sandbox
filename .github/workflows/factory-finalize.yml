@@ -1,0 +1,57 @@
+name: Factory / Finalize
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  finalize:
+    name: Mark issue done
+    if: >-
+      ${{
+        github.event.pull_request.merged == true &&
+        startsWith(github.event.pull_request.head.ref, 'factory/archive/issue-')
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set final issue state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          issue="${HEAD_REF#factory/archive/issue-}"
+          if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+            echo "Invalid archive branch name: $HEAD_REF" >&2
+            exit 1
+          fi
+          {
+            echo "### Factory complete"
+            echo
+            echo "Archive PR merged: ${PR_URL}"
+            echo
+            echo "The OpenSpec change is archived and the main specs are updated."
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$issue" \
+            --repo "$GITHUB_REPOSITORY" \
+            --body-file "$RUNNER_TEMP/comment.md"
+          gh issue edit "$issue" \
+            --repo "$GITHUB_REPOSITORY" \
+            --add-label "factory:done" \
+            --remove-label "factory:archive" \
+            --remove-label "factory:blocked" \
+            --remove-label "factory:review" \
+            --remove-label "factory:verify" \
+            --remove-label "factory:build" \
+            --remove-label "factory:spec-review" \
+            --remove-label "factory:spec" \
+            --remove-label "factory:spec-change" \
+            --remove-label "factory:ready" \
+            --remove-label "factory:needs-info" \
+            --remove-label "factory:intake" 2>/dev/null || true

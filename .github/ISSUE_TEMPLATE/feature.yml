@@ -1,0 +1,57 @@
+name: Factory feature request
+description: Propose a user-visible change or enhancement for the todo app.
+title: "[Feature]: "
+labels:
+  - factory:intake
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for feeding the factory. Keep the problem and desired outcome concrete;
+        the Clarifier agent will ask only blocking follow-up questions.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What user need or pain does this solve?
+      placeholder: Users cannot tell which todos are still active at a glance.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What should the app do when this is complete?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable checks or scenarios that would prove it works.
+      placeholder: |
+        - Active todos are visually distinct
+        - Existing filters still work
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and non-goals
+      description: Anything the plan should avoid, plus explicit out-of-scope items.
+      placeholder: Keep the app dependency-free; do not add a backend.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - UI / accessibility
+        - Todo behavior
+        - Persistence / storage
+        - Testing / documentation
+        - Factory workflow
+        - Other
+    validations:
+      required: true
